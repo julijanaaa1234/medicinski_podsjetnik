@@ -1,36 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../core/theme/colors.dart';
+import '../../core/routing/app_routes.dart';
 import '../../core/storage/storage_service.dart';
 
-class TherapyScreen extends StatefulWidget {
+import 'bloc/therapy_bloc.dart';
+import 'bloc/therapy_event.dart';
+import 'bloc/therapy_state.dart';
+
+class TherapyScreen extends StatelessWidget {
   final DateTime date;
   const TherapyScreen({super.key, required this.date});
 
   @override
-  State<TherapyScreen> createState() => _TherapyScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) =>
+          TherapyBloc(StorageService(), date)..add(TherapyOpened(date)),
+      child: const _TherapyView(),
+    );
+  }
 }
 
-class _TherapyScreenState extends State<TherapyScreen> {
-  late DateTime _date;
-  List<Map<String, dynamic>> _items = [];
+class _TherapyView extends StatefulWidget {
+  const _TherapyView();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
+  State<_TherapyView> createState() => _TherapyViewState();
+}
 
-    // podržava i route argument i konstruktor
-    final arg = ModalRoute.of(context)?.settings.arguments;
-    final d = (arg is DateTime) ? arg : widget.date;
-
-    _date = DateTime(d.year, d.month, d.day);
-    _load();
-  }
-
-  void _load() {
-    _items = StorageService().therapyForDate(_date);
-    setState(() {});
-  }
-
+class _TherapyViewState extends State<_TherapyView> {
   String _formatDateHR(DateTime d) {
     final dd = d.day.toString().padLeft(2, '0');
     final mm = d.month.toString().padLeft(2, '0');
@@ -67,23 +67,12 @@ class _TherapyScreenState extends State<TherapyScreen> {
     }
   }
 
-  Future<void> _setStatus(int index, String status) async {
-    await StorageService().updateTherapyItemStatus(
-      date: _date,
-      index: index,
-      status: status, // 'taken' | 'notTaken' | 'skipped'
-    );
-
-    // vatrice po danu
-    await StorageService().updateFlamesForToday();
-
-    _load();
-  }
-
-  Future<void> _confirmDelete(int index) async {
-    if (index < 0 || index >= _items.length) return;
-
-    // 1) skriveni korak (sheet)
+  Future<void> _openDeleteFlow({
+    required BuildContext context,
+    required DateTime date,
+    required int index,
+  }) async {
+    // 1) BottomSheet: Izbriši / Odustani
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -117,7 +106,7 @@ class _TherapyScreenState extends State<TherapyScreen> {
 
     if (action != 'delete') return;
 
-    // 2) konačna potvrda (tvoja poruka)
+    // 2) Confirm dialog (tvoj tekst)
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -141,118 +130,168 @@ class _TherapyScreenState extends State<TherapyScreen> {
 
     if (ok != true) return;
 
-    // brisanje za taj dan
-    await StorageService().deleteTherapyItem(date: _date, index: index);
-
-    await StorageService().updateFlamesForToday();
-    _load();
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Podsjetnik je izbrisan.')));
+    context.read<TherapyBloc>().add(
+          TherapyDeleteConfirmed(date: date, index: index),
+        );
   }
 
   @override
   Widget build(BuildContext context) {
-    final completion = StorageService().therapyCompletionForDate(_date);
+    return BlocConsumer<TherapyBloc, TherapyState>(
+      listenWhen: (p, n) => p.message != n.message && n.message != null,
+      listener: (context, state) {
+        final msg = state.message;
+        if (msg == null) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
+        // očisti message (da se ne ponavlja)
+        context.read<TherapyBloc>().add(TherapyReloadRequested(state.date));
+      },
+      builder: (context, state) {
+        final completion = state.completion;
 
-    final total = _items.length;
-    final taken = _items
-        .where((e) => (e['status'] ?? 'notTaken') == 'taken')
-        .length;
-
-    return Scaffold(
-      backgroundColor: AppColors.bgLight,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Moja terapija'),
-            Text(
-              _formatDateHR(_date),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // status kartica
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _completionBg(completion),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Text(
-                      _completionLabel(completion),
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
+        return Scaffold(
+          backgroundColor: AppColors.bgLight,
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Moja terapija'),
+                Text(
+                  _formatDateHR(state.date),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textMuted,
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    total == 0
-                        ? 'Za ovaj dan nema podsjetnika.'
-                        : 'Uzeo si $taken od $total za ovaj dan.',
-                    style: TextStyle(color: AppColors.textMuted),
-                  ),
-                ],
+                ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: 'Dodaj podsjetnik',
+                icon: const Icon(Icons.add),
+                onPressed: () async {
+                  final res = await Navigator.pushNamed(
+                    context,
+                    AppRoutes.addReminder,
+                    arguments: state.date,
+                  );
+                  if (!context.mounted) return;
+                  if (res == true) {
+                    context
+                        .read<TherapyBloc>()
+                        .add(TherapyReloadRequested(state.date));
+                  }
+                },
               ),
-            ),
+            ],
+          ),
+          body: state.loading
+              ? const Center(child: CircularProgressIndicator())
+              : Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      // Status kartica
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _completionBg(completion),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Text(
+                                _completionLabel(completion),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              state.total == 0
+                                  ? 'Za ovaj dan nema podsjetnika.'
+                                  : 'Uzeo si ${state.taken} od ${state.total} za ovaj dan.',
+                              style: TextStyle(color: AppColors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
 
-            const SizedBox(height: 12),
+                      const SizedBox(height: 12),
 
-            Expanded(
-              child: _items.isEmpty
-                  ? const _EmptyState()
-                  : ListView.separated(
-                      itemCount: _items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (context, i) {
-                        final e = _items[i];
-                        final time = (e['time'] ?? '').toString();
-                        final name = (e['name'] ?? '').toString();
-                        final dose = (e['dose'] ?? '').toString();
-                        final status = (e['status'] ?? 'notTaken').toString();
+                      Expanded(
+                        child: state.items.isEmpty
+                            ? const _EmptyState()
+                            : ListView.separated(
+                                itemCount: state.items.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 10),
+                                itemBuilder: (context, i) {
+                                  final e = state.items[i];
+                                  final time = (e['time'] ?? '').toString();
+                                  final name = (e['name'] ?? '').toString();
+                                  final dose = (e['dose'] ?? '').toString();
+                                  final status =
+                                      (e['status'] ?? 'notTaken').toString();
 
-                        return _TherapyItemCard(
-                          time: time,
-                          name: name,
-                          dose: dose,
-                          status: status,
-                          onTaken: () => _setStatus(i, 'taken'),
-                          onNotTaken: () => _setStatus(i, 'notTaken'),
-                          onSkipped: () => _setStatus(i, 'skipped'),
-                          onLongPressDelete: () => _confirmDelete(i),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+                                  return _TherapyItemCard(
+                                    time: time,
+                                    name: name,
+                                    dose: dose,
+                                    status: status,
+                                    onTaken: () =>
+                                        context.read<TherapyBloc>().add(
+                                              TherapyStatusChanged(
+                                                date: state.date,
+                                                index: i,
+                                                status: 'taken',
+                                              ),
+                                            ),
+                                    onNotTaken: () =>
+                                        context.read<TherapyBloc>().add(
+                                              TherapyStatusChanged(
+                                                date: state.date,
+                                                index: i,
+                                                status: 'notTaken',
+                                              ),
+                                            ),
+                                    onSkipped: () =>
+                                        context.read<TherapyBloc>().add(
+                                              TherapyStatusChanged(
+                                                date: state.date,
+                                                index: i,
+                                                status: 'skipped',
+                                              ),
+                                            ),
+                                    onLongPressDelete: () => _openDeleteFlow(
+                                      context: context,
+                                      date: state.date,
+                                      index: i,
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+        );
+      },
     );
   }
 }
@@ -330,13 +369,12 @@ class _TherapyItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isTaken = status == 'taken';
 
-    // ✅ InkWell (ostaje) + fade out
     return InkWell(
       onLongPress: onLongPressDelete,
       borderRadius: BorderRadius.circular(16),
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 180),
-        opacity: isTaken ? 0.55 : 1.0,
+        opacity: isTaken ? 0.55 : 1.0, // ✅ fade-out kad je uzeto
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -349,10 +387,8 @@ class _TherapyItemCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF1F3F5),
                       borderRadius: BorderRadius.circular(12),
@@ -368,23 +404,18 @@ class _TherapyItemCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          name,
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
+                        Text(name,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w900)),
                         const SizedBox(height: 2),
-                        Text(
-                          dose,
-                          style: TextStyle(color: AppColors.textMuted),
-                        ),
+                        Text(dose,
+                            style: TextStyle(color: AppColors.textMuted)),
                       ],
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: _statusBg(status),
                       borderRadius: BorderRadius.circular(20),
@@ -402,23 +433,21 @@ class _TherapyItemCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: isTaken
-                          ? null
-                          : onNotTaken, // ✅ disable kad je uzeto
+                      onPressed: onNotTaken,
                       child: const Text('Nije uzeto'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton(
-                      onPressed: isTaken ? null : onTaken,
+                      onPressed: onTaken,
                       child: const Text('Uzeto'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: isTaken ? null : onSkipped,
+                      onPressed: onSkipped,
                       child: const Text('Preskoči'),
                     ),
                   ),

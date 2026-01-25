@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/colors.dart';
 
 class TimePickerTile extends StatelessWidget {
   final String title;
@@ -12,52 +13,50 @@ class TimePickerTile extends StatelessWidget {
     required this.onPick,
   });
 
+  String _hhmm(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
   @override
   Widget build(BuildContext context) {
-    final formatted = time.format(context);
-
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: () async {
-        // ANDROID-ALARM LOOK: dial picker
         final picked = await showTimePicker(
           context: context,
           initialTime: time,
-          initialEntryMode: TimePickerEntryMode.dial, // bitno
-          helpText: 'Odaberi vrijeme',
-          cancelText: 'Odustani',
-          confirmText: 'U redu',
-          builder: (context, child) {
-            // prisili Material 3 izgled i konzistentnost
-            return Theme(data: Theme.of(context), child: child!);
-          },
         );
-
         if (picked != null) onPick(picked);
       },
       child: Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           children: [
-            const Icon(Icons.access_time),
-            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.w900),
               ),
             ),
-            Text(formatted, style: const TextStyle(fontSize: 16)),
-            const SizedBox(width: 6),
-            const Icon(Icons.chevron_right),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F3F5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                _hhmm(time),
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.access_time, size: 18),
           ],
         ),
       ),

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/colors.dart';
 import '../../core/storage/storage_service.dart';
 import 'package:printing/printing.dart';
-import '../../core/pdf/pdf_service.dart';
 import 'dart:typed_data';
+import '../../core/pdf/pdf_service.dart';
 
 class DocumentationScreen extends StatefulWidget {
   const DocumentationScreen({super.key});
@@ -78,9 +78,8 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
   }
 
   void _showError(Object e) {
-    final msg = e is StateError
-        ? e.message
-        : 'Došlo je do greške. Pokušaj ponovno.';
+    final msg =
+        e is StateError ? e.message : 'Došlo je do greške. Pokušaj ponovno.';
 
     showDialog(
       context: context,
@@ -174,7 +173,6 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
                         },
                       ),
                       const SizedBox(height: 16),
-
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton(

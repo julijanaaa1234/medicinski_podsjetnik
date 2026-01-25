@@ -1,30 +1,33 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/colors.dart';
-import '../../core/routing/app_routes.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-class CalendarScreen extends StatefulWidget {
+import '../../core/routing/app_routes.dart';
+import '../../core/theme/colors.dart';
+import '../../core/storage/storage_service.dart';
+
+import 'bloc/calendar_bloc.dart';
+import 'bloc/calendar_event.dart';
+import 'bloc/calendar_state.dart';
+
+class CalendarScreen extends StatelessWidget {
   const CalendarScreen({super.key});
 
   @override
-  State<CalendarScreen> createState() => _CalendarScreenState();
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+
+    return BlocProvider(
+      create: (_) =>
+          CalendarBloc(StorageService(), now)..add(CalendarOpened(now)),
+      child: const _CalendarView(),
+    );
+  }
 }
 
-class _CalendarScreenState extends State<CalendarScreen> {
-  late DateTime _month; // uvijek 1. u mjesecu
+class _CalendarView extends StatelessWidget {
+  const _CalendarView();
 
-  @override
-  void initState() {
-    super.initState();
-    final now = DateTime.now();
-    _month = DateTime(now.year, now.month, 1);
-  }
-
-  void _prevMonth() =>
-      setState(() => _month = DateTime(_month.year, _month.month - 1, 1));
-  void _nextMonth() =>
-      setState(() => _month = DateTime(_month.year, _month.month + 1, 1));
-
-  String _monthTitle(DateTime d) {
+  String _monthTitle(DateTime m) {
     const months = [
       'Siječanj',
       'Veljača',
@@ -37,160 +40,199 @@ class _CalendarScreenState extends State<CalendarScreen> {
       'Rujan',
       'Listopad',
       'Studeni',
-      'Prosinac',
+      'Prosinac'
     ];
-    return '${months[d.month - 1]} ${d.year}';
+    return '${months[m.month - 1]} ${m.year}';
   }
 
-  Future<void> _openDay(DateTime date) async {
-    final changed = await Navigator.pushNamed(
-      context,
-      AppRoutes.dayDetails,
-      arguments: date,
-    );
-    if (changed == true)
-      setState(() {}); // refresh badgeovi ako ih dodaš kasnije
+  DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  String _dayKey(DateTime d) {
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    return '${d.year}-$mm-$dd';
   }
+
+  // 0=pon ... 6=ned
+  int _weekdayIndexMonFirst(DateTime d) => (d.weekday + 6) % 7;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bgLight,
-      appBar: AppBar(title: const Text('Kalendar'), centerTitle: false),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: _prevMonth,
-                    icon: const Icon(Icons.chevron_left),
+    return BlocConsumer<CalendarBloc, CalendarState>(
+      listenWhen: (p, n) => p.openDay != n.openDay && n.openDay != null,
+      listener: (context, state) async {
+        final day = state.openDay!;
+        // OTVORI DayDetails, a kad se vrati -> refresh (da se promjene vide)
+        await Navigator.pushNamed(context, AppRoutes.dayDetails,
+            arguments: day);
+        if (!context.mounted) return;
+        context.read<CalendarBloc>().add(const CalendarRefreshRequested());
+      },
+      builder: (context, state) {
+        final month = state.month;
+        final firstDay = DateTime(month.year, month.month, 1);
+        final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+
+        final leading = _weekdayIndexMonFirst(firstDay);
+        final totalCells = ((leading + daysInMonth + 6) / 7).floor() * 7;
+
+        return Scaffold(
+          backgroundColor: AppColors.bgLight,
+          appBar: AppBar(
+            title: const Text('Napredak'),
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                // header mjeseca + strelice
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  Expanded(
-                    child: Center(
-                      child: Text(
-                        _monthTitle(_month),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Prethodni mjesec',
+                        onPressed: () => context
+                            .read<CalendarBloc>()
+                            .add(const CalendarPrevMonthPressed()),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            _monthTitle(month),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _nextMonth,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: _MonthGrid(month: _month, onTapDay: _openDay),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MonthGrid extends StatelessWidget {
-  final DateTime month; // 1. u mjesecu
-  final void Function(DateTime day) onTapDay;
-
-  const _MonthGrid({required this.month, required this.onTapDay});
-
-  @override
-  Widget build(BuildContext context) {
-    final firstWeekday = DateTime(month.year, month.month, 1).weekday; // 1=Mon
-    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-
-    final leading = (firstWeekday - 1); // pon=0
-    final totalCells = leading + daysInMonth;
-    final rows = ((totalCells / 7).ceil());
-    final cellCount = rows * 7;
-
-    final today = DateTime.now();
-    final todayKey = DateTime(today.year, today.month, today.day);
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          const Row(
-            children: [
-              _Wd('PON'),
-              _Wd('UTO'),
-              _Wd('SRI'),
-              _Wd('ČET'),
-              _Wd('PET'),
-              _Wd('SUB'),
-              _Wd('NED'),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: GridView.builder(
-              itemCount: cellCount,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-              ),
-              itemBuilder: (context, i) {
-                final dayNum = i - leading + 1;
-                if (dayNum < 1 || dayNum > daysInMonth) {
-                  return const SizedBox.shrink();
-                }
-
-                final date = DateTime(month.year, month.month, dayNum);
-                final isToday = date == todayKey;
-
-                return InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => onTapDay(date),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
-                      color: isToday ? const Color(0xFFE8F7F3) : Colors.white,
-                    ),
-                    child: Text(
-                      '$dayNum',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: isToday ? AppColors.primary : Colors.black,
+                      IconButton(
+                        tooltip: 'Sljedeći mjesec',
+                        onPressed: () => context
+                            .read<CalendarBloc>()
+                            .add(const CalendarNextMonthPressed()),
+                        icon: const Icon(Icons.chevron_right),
                       ),
-                    ),
+                    ],
                   ),
-                );
-              },
+                ),
+
+                const SizedBox(height: 12),
+
+                // dani u tjednu
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: const [
+                          _Dow('P'),
+                          _Dow('U'),
+                          _Dow('S'),
+                          _Dow('Č'),
+                          _Dow('P'),
+                          _Dow('S'),
+                          _Dow('N'),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (state.loading)
+                        const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: totalCells,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 7,
+                            mainAxisSpacing: 6,
+                            crossAxisSpacing: 6,
+                            childAspectRatio: 1,
+                          ),
+                          itemBuilder: (context, i) {
+                            final dayNum = i - leading + 1;
+                            final inMonth =
+                                dayNum >= 1 && dayNum <= daysInMonth;
+
+                            if (!inMonth) {
+                              return const _DayCell.empty();
+                            }
+
+                            final date =
+                                DateTime(month.year, month.month, dayNum);
+                            final key = _dayKey(date);
+                            final completion = state.completionsByDayKey[key];
+
+                            final isToday =
+                                _dayOnly(date) == _dayOnly(DateTime.now());
+
+                            return _DayCell(
+                              day: dayNum,
+                              isToday: isToday,
+                              completion:
+                                  completion, // null ako nema terapije taj dan
+                              onTap: () => context
+                                  .read<CalendarBloc>()
+                                  .add(CalendarDayTapped(date)),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // legenda
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: const [
+                      _Legend(dot: Color(0xFFE9F7EF), text: 'U potpunosti'),
+                      _Legend(dot: Color(0xFFFFF4E5), text: 'Djelomično'),
+                      _Legend(dot: Color(0xFFFFECEC), text: 'Nije uzeto'),
+                      _Legend(dot: Color(0xFFF1F3F5), text: 'Preskočeno'),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-class _Wd extends StatelessWidget {
+class _Dow extends StatelessWidget {
   final String t;
-  const _Wd(this.t);
+  const _Dow(this.t);
 
   @override
   Widget build(BuildContext context) {
@@ -199,9 +241,103 @@ class _Wd extends StatelessWidget {
         child: Text(
           t,
           style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: AppColors.textMuted,
-            fontSize: 12,
+              fontWeight: FontWeight.w900, color: AppColors.textMuted),
+        ),
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  final Color dot;
+  final String text;
+  const _Legend({required this.dot, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: dot,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: AppColors.border),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(text, style: TextStyle(color: AppColors.textMuted)),
+      ],
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  final int? day;
+  final bool isToday;
+  final TherapyCompletion? completion; // null = nema terapije
+  final VoidCallback? onTap;
+
+  const _DayCell({
+    required this.day,
+    required this.isToday,
+    required this.completion,
+    required this.onTap,
+  });
+
+  const _DayCell.empty()
+      : day = null,
+        isToday = false,
+        completion = null,
+        onTap = null;
+
+  Color _bgForCompletion(TherapyCompletion? c) {
+    if (c == null) return Colors.white; // nema terapije
+    switch (c) {
+      case TherapyCompletion.complete:
+        return const Color(0xFFE9F7EF);
+      case TherapyCompletion.partial:
+        return const Color(0xFFFFF4E5);
+      case TherapyCompletion.missed:
+        return const Color(0xFFFFECEC);
+      case TherapyCompletion.skipped:
+        return const Color(0xFFF1F3F5);
+      case TherapyCompletion.none:
+        return Colors.white;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (day == null) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      );
+    }
+
+    final bg = _bgForCompletion(completion);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isToday ? AppColors.primary : AppColors.border,
+            width: isToday ? 2 : 1,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            '$day',
+            style: const TextStyle(fontWeight: FontWeight.w900),
           ),
         ),
       ),

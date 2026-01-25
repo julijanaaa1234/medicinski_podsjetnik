@@ -17,4 +17,12 @@ class AppColors {
   static const Color warn = Color(0xFFF59E0B); // narančasto (preskočeno)
   static const Color cardMuted = Color(0xFFF2F4F8); // svijetlo siva kartica
   static const Color accentPill = Color(0xFFE6F4F1); // blaga medicinska
+
+  //raspoloženje
+  // Mood colors (dodaj u AppColors)
+  static const Color moodGreat = Color(0xFF2ECC71);
+  static const Color moodGood = Color(0xFF27AE60);
+  static const Color moodOk = Color(0xFFF1C40F);
+  static const Color moodBad = Color(0xFFE67E22);
+  static const Color moodAwful = Color(0xFFE74C3C);
 }
