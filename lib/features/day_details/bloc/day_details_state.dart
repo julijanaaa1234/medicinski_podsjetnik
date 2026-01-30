@@ -4,8 +4,10 @@ import '../../../core/storage/storage_service.dart';
 class DayDetailsState extends Equatable {
   final DateTime date;
   final bool loading;
+
   final List<Map<String, dynamic>> items;
   final TherapyCompletion completion;
+
   final int taken;
   final int total;
 
@@ -18,14 +20,17 @@ class DayDetailsState extends Equatable {
     required this.total,
   });
 
-  factory DayDetailsState.initial(DateTime d) => DayDetailsState(
-        date: DateTime(d.year, d.month, d.day),
-        loading: true,
-        items: const [],
-        completion: TherapyCompletion.none,
-        taken: 0,
-        total: 0,
-      );
+  factory DayDetailsState.initial(DateTime date) {
+    final d = DateTime(date.year, date.month, date.day);
+    return DayDetailsState(
+      date: d,
+      loading: true,
+      items: const [],
+      completion: TherapyCompletion.none,
+      taken: 0,
+      total: 0,
+    );
+  }
 
   DayDetailsState copyWith({
     DateTime? date,

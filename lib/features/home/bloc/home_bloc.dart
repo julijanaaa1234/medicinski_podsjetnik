@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/storage/storage_service.dart';
 import '../domain/home_mood_type.dart';
+
 import 'home_event.dart';
 import 'home_state.dart';
 
@@ -14,84 +15,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<HomeMoodNoteSaved>(_onMoodNoteSaved);
   }
 
-  Future<void> _onLoad(
-    HomeLoadRequested event,
-    Emitter<HomeState> emit,
-  ) async {
-    final today = DateTime.now();
+  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-    final taken = storage.takenCountForDate(today);
-    final total = storage.totalCountForDate(today);
-
-    final savedMood = storage.moodForDate(today);
-
-    final mood =
-        _labelToMoodType(savedMood?['label'] as String?) ?? MoodType.good;
-
-    final note = (savedMood?['note'] ?? '') as String;
-
-    emit(
-      state.copyWith(
-        takenToday: taken,
-        totalToday: total,
-        mood: mood,
-        moodNote: note,
-        loading: false,
-      ),
-    );
-  }
-
-  Future<void> _onMoodChanged(
-    HomeMoodChanged event,
-    Emitter<HomeState> emit,
-  ) async {
-    emit(state.copyWith(mood: event.mood));
-
-    final ui = _moodToUi(event.mood);
-    await storage.saveMoodForDate(
-      date: DateTime.now(),
-      emoji: ui.emoji,
-      label: ui.label,
-      note: state.moodNote,
-    );
-  }
-
-  Future<void> _onMoodNoteSaved(
-    HomeMoodNoteSaved event,
-    Emitter<HomeState> emit,
-  ) async {
-    emit(state.copyWith(moodNote: event.note));
-
-    final ui = _moodToUi(state.mood);
-    await storage.saveMoodForDate(
-      date: DateTime.now(),
-      emoji: ui.emoji,
-      label: ui.label,
-      note: event.note,
-    );
-  }
-
-  // ---------- helpers ----------
-
-  MoodType? _labelToMoodType(String? label) {
-    switch (label?.toLowerCase()) {
-      case 'odlično':
-        return MoodType.great;
-      case 'dobro':
-        return MoodType.good;
-      case 'ok':
-        return MoodType.ok;
-      case 'loše':
-        return MoodType.bad;
-      case 'jako loše':
-        return MoodType.awful;
-      default:
-        return null;
-    }
-  }
-
-  _MoodUi _moodToUi(MoodType m) {
-    switch (m) {
+  _MoodUi _uiForMood(MoodType t) {
+    switch (t) {
       case MoodType.great:
         return const _MoodUi('😄', 'Odlično');
       case MoodType.good:
@@ -102,6 +29,103 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         return const _MoodUi('😕', 'Loše');
       case MoodType.awful:
         return const _MoodUi('😔', 'Jako loše');
+    }
+  }
+
+  MoodType _moodTypeFromLabel(String? label) {
+    switch ((label ?? '').trim()) {
+      case 'Odlično':
+        return MoodType.great;
+      case 'Dobro':
+        return MoodType.good;
+      case 'OK':
+        return MoodType.ok;
+      case 'Loše':
+        return MoodType.bad;
+      case 'Jako loše':
+        return MoodType.awful;
+      default:
+        return MoodType.good;
+    }
+  }
+
+  Future<void> _onLoad(
+    HomeLoadRequested event,
+    Emitter<HomeState> emit,
+  ) async {
+    emit(state.copyWith(loading: true));
+
+    try {
+      final today = _dayOnly(DateTime.now());
+
+      // 🔑 da se dan automatski popuni iz master reminders (ako treba)
+      await storage.ensureDaySeeded(today);
+
+      final takenToday = storage.takenCountForDate(today);
+      final totalToday = storage.totalCountForDate(today);
+
+      // mood za danas (ako postoji)
+      final moodMap = storage.moodForDate(today);
+      final moodLabel = (moodMap?['label'] as String?)?.toString();
+      final moodNote = (moodMap?['note'] as String?)?.toString() ?? '';
+
+      final moodType = _moodTypeFromLabel(moodLabel);
+
+      emit(
+        state.copyWith(
+          loading: false,
+          takenToday: takenToday,
+          totalToday: totalToday,
+          mood: moodType,
+          moodNote: moodNote,
+        ),
+      );
+    } catch (_) {
+      // fallback: samo ugasi loading, da UI ne ostane zaključan
+      emit(state.copyWith(loading: false));
+    }
+  }
+
+  Future<void> _onMoodChanged(
+    HomeMoodChanged event,
+    Emitter<HomeState> emit,
+  ) async {
+    emit(state.copyWith(mood: event.mood));
+
+    try {
+      final today = _dayOnly(DateTime.now());
+      final ui = _uiForMood(event.mood);
+
+      await storage.saveMoodForDate(
+        date: today,
+        emoji: ui.emoji,
+        label: ui.label,
+        note: state.moodNote, // zadrži postojeću bilješku
+      );
+    } catch (_) {
+      // ignore – mood je "nice-to-have"
+    }
+  }
+
+  Future<void> _onMoodNoteSaved(
+    HomeMoodNoteSaved event,
+    Emitter<HomeState> emit,
+  ) async {
+    final note = event.note;
+    emit(state.copyWith(moodNote: note));
+
+    try {
+      final today = _dayOnly(DateTime.now());
+      final ui = _uiForMood(state.mood);
+
+      await storage.saveMoodForDate(
+        date: today,
+        emoji: ui.emoji,
+        label: ui.label,
+        note: note,
+      );
+    } catch (_) {
+      // ignore
     }
   }
 }

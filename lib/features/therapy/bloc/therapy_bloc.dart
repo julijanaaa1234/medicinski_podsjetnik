@@ -16,8 +16,11 @@ class TherapyBloc extends Bloc<TherapyEvent, TherapyState> {
 
   static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  void _emitForDate(Emitter<TherapyState> emit, DateTime date,
-      {String? message}) {
+  void _emitForDate(
+    Emitter<TherapyState> emit,
+    DateTime date, {
+    String? message,
+  }) {
     final d = _dayOnly(date);
 
     final items = storage.therapyForDate(d);
@@ -40,17 +43,32 @@ class TherapyBloc extends Bloc<TherapyEvent, TherapyState> {
   }
 
   Future<void> _onOpen(TherapyOpened event, Emitter<TherapyState> emit) async {
+    final d = _dayOnly(event.date);
     emit(state.copyWith(loading: true, clearMessage: true));
-    _emitForDate(emit, event.date);
+
+    // ✅ 1) osiguraj da je dan seedan iz master reminders
+    await storage.ensureDaySeeded(d);
+
+    // ✅ 2) tek onda učitaj
+    _emitForDate(emit, d);
   }
 
   Future<void> _onReload(
-      TherapyReloadRequested event, Emitter<TherapyState> emit) async {
-    _emitForDate(emit, event.date);
+    TherapyReloadRequested event,
+    Emitter<TherapyState> emit,
+  ) async {
+    final d = _dayOnly(event.date);
+
+    // ✅ seed i na reload (ako je dan bio prazan pa si dodao master/reminder)
+    await storage.ensureDaySeeded(d);
+
+    _emitForDate(emit, d);
   }
 
   Future<void> _onStatusChanged(
-      TherapyStatusChanged event, Emitter<TherapyState> emit) async {
+    TherapyStatusChanged event,
+    Emitter<TherapyState> emit,
+  ) async {
     final d = _dayOnly(event.date);
 
     await storage.updateTherapyItemStatus(
@@ -59,14 +77,16 @@ class TherapyBloc extends Bloc<TherapyEvent, TherapyState> {
       status: event.status,
     );
 
-    // update vatrica (danas)
+    // vatrice (logika ti je već dobra)
     await storage.updateFlamesForToday();
 
     _emitForDate(emit, d);
   }
 
   Future<void> _onDeleteConfirmed(
-      TherapyDeleteConfirmed event, Emitter<TherapyState> emit) async {
+    TherapyDeleteConfirmed event,
+    Emitter<TherapyState> emit,
+  ) async {
     final d = _dayOnly(event.date);
 
     await storage.deleteTherapyItem(date: d, index: event.index);

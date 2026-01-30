@@ -92,7 +92,7 @@ class _WeekHeader extends StatelessWidget {
               child: Center(
                 child: Text(
                   e,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: AppColors.textMuted,
                   ),
@@ -211,7 +211,7 @@ class _Indicator extends StatelessWidget {
   Widget build(BuildContext context) {
     // Ako total=0 → prazni krug (uvijek)
     if (total == 0) {
-      return _Ring(color: AppColors.border);
+      return const _Ring(color: AppColors.border);
     }
 
     // Skipped → mali kvadrat
@@ -229,16 +229,16 @@ class _Indicator extends StatelessWidget {
 
     // Complete → puni krug zelen
     if (completion == TherapyCompletion.complete) {
-      return _Dot(color: Colors.green);
+      return const _Dot(color: Colors.green);
     }
 
     // Missed → puni krug crvenkast
     if (completion == TherapyCompletion.missed) {
-      return _Dot(color: Colors.red);
+      return const _Dot(color: Colors.red);
     }
 
     // Partial → prsten narančast
-    return _Ring(color: Colors.orange);
+    return const _Ring(color: Colors.orange);
   }
 }
 

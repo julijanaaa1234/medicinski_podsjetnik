@@ -2,16 +2,17 @@ import 'package:equatable/equatable.dart';
 
 abstract class CalendarEvent extends Equatable {
   const CalendarEvent();
+
   @override
   List<Object?> get props => [];
 }
 
 class CalendarOpened extends CalendarEvent {
-  final DateTime initialMonth; // bilo koji datum unutar mjeseca
-  const CalendarOpened(this.initialMonth);
+  final DateTime month;
+  const CalendarOpened(this.month);
 
   @override
-  List<Object?> get props => [initialMonth];
+  List<Object?> get props => [month];
 }
 
 class CalendarPrevMonthPressed extends CalendarEvent {
@@ -22,12 +23,8 @@ class CalendarNextMonthPressed extends CalendarEvent {
   const CalendarNextMonthPressed();
 }
 
-class CalendarMonthChanged extends CalendarEvent {
-  final DateTime month; // day=1
-  const CalendarMonthChanged(this.month);
-
-  @override
-  List<Object?> get props => [month];
+class CalendarRefreshRequested extends CalendarEvent {
+  const CalendarRefreshRequested();
 }
 
 class CalendarDayTapped extends CalendarEvent {
@@ -36,8 +33,4 @@ class CalendarDayTapped extends CalendarEvent {
 
   @override
   List<Object?> get props => [date];
-}
-
-class CalendarRefreshRequested extends CalendarEvent {
-  const CalendarRefreshRequested();
 }

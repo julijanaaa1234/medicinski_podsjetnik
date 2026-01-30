@@ -112,10 +112,10 @@ class _DocumentationScreenState extends State<DocumentationScreen> {
         child: Column(
           children: [
             // Uvodna kartica
-            _Card(
+            const _Card(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Evidencija terapije (PDF)',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),

@@ -12,6 +12,7 @@ import 'bloc/home_state.dart';
 import 'bloc/widgets/mini_calendar_strip.dart';
 import 'bloc/widgets/mood_picker.dart';
 import 'bloc/widgets/take_stack_carousel.dart';
+import '../../core/notifications/notification_service.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -194,6 +195,17 @@ class _HomeViewState extends State<_HomeView> {
                     taken: state.takenToday,
                     total: state.totalToday,
                   ),
+                ),
+                ElevatedButton(
+                  onPressed: () async => NotificationService().showPlainNow(),
+                  child: const Text('PLAIN TEST (odmah)'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final notif = NotificationService();
+                    await notif.debugScheduleIn5Seconds();
+                  },
+                  child: const Text('TEST notifikacija (+5s)'),
                 ),
               ],
             ),

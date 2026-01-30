@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/storage/storage_service.dart';
 import 'calendar_event.dart';
 import 'calendar_state.dart';
@@ -8,36 +9,40 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
 
   CalendarBloc(this.storage, DateTime initialMonth)
       : super(CalendarState.initial(initialMonth)) {
-    on<CalendarOpened>(_onOpen);
+    on<CalendarOpened>(_onOpened);
     on<CalendarPrevMonthPressed>(_onPrev);
     on<CalendarNextMonthPressed>(_onNext);
-    on<CalendarMonthChanged>(_onMonthChanged);
-    on<CalendarDayTapped>(_onDayTapped);
     on<CalendarRefreshRequested>(_onRefresh);
+    on<CalendarDayTapped>(_onDayTapped);
   }
 
-  Future<void> _onOpen(CalendarOpened e, Emitter<CalendarState> emit) async {
-    emit(state.copyWith(loading: true, clearOpenDay: true));
-    await _loadMonth(
-        emit, DateTime(e.initialMonth.year, e.initialMonth.month, 1));
+  static DateTime _monthOnly(DateTime d) => DateTime(d.year, d.month, 1);
+  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  String _dayKey(DateTime d) {
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    return '${d.year}-$mm-$dd';
+  }
+
+  Future<void> _onOpened(CalendarOpened e, Emitter<CalendarState> emit) async {
+    final m = _monthOnly(e.month);
+    emit(state.copyWith(loading: true, month: m, clearOpenDay: true));
+    await _loadMonth(emit, m);
   }
 
   Future<void> _onPrev(
       CalendarPrevMonthPressed e, Emitter<CalendarState> emit) async {
-    final prev = DateTime(state.month.year, state.month.month - 1, 1);
-    add(CalendarMonthChanged(prev));
+    final m = _monthOnly(DateTime(state.month.year, state.month.month - 1, 1));
+    emit(state.copyWith(loading: true, month: m, clearOpenDay: true));
+    await _loadMonth(emit, m);
   }
 
   Future<void> _onNext(
       CalendarNextMonthPressed e, Emitter<CalendarState> emit) async {
-    final next = DateTime(state.month.year, state.month.month + 1, 1);
-    add(CalendarMonthChanged(next));
-  }
-
-  Future<void> _onMonthChanged(
-      CalendarMonthChanged e, Emitter<CalendarState> emit) async {
-    emit(state.copyWith(loading: true, month: e.month, clearOpenDay: true));
-    await _loadMonth(emit, e.month);
+    final m = _monthOnly(DateTime(state.month.year, state.month.month + 1, 1));
+    emit(state.copyWith(loading: true, month: m, clearOpenDay: true));
+    await _loadMonth(emit, m);
   }
 
   Future<void> _onRefresh(
@@ -51,39 +56,42 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
   }
 
   Future<void> _loadMonth(Emitter<CalendarState> emit, DateTime month) async {
-    // Uzimamo sve dane iz storage.therapyByDay i filtriramo na ovaj mjesec.
-    final map = storage.therapyByDay; // { "YYYY-MM-DD": [ ... ] }
+    emit(state.copyWith(loading: true));
 
-    final completions = <String, TherapyCompletion>{};
-    map.forEach((key, value) {
-      // key je "YYYY-MM-DD"
-      final dt = _parseDayKey(key);
-      if (dt == null) return;
-      if (dt.year == month.year && dt.month == month.month) {
-        completions[key] = storage.therapyCompletionForDate(dt);
-      }
-    });
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+
+    // ✅ OBAVEZNO definiraj map (rješava "Undefined name 'map'")
+    final map = <String, TherapyCompletion>{};
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    for (int day = 1; day <= daysInMonth; day++) {
+      final d = DateTime(month.year, month.month, day);
+
+      // ✅ Ne seedaj budućnost (inače dobiješ crvene dane unaprijed)
+      if (d.isAfter(today)) continue;
+
+      await storage.ensureDaySeeded(d);
+
+      final total = storage.totalCountForDate(d);
+      if (total == 0) continue;
+
+      map[_dayKeyLocal(d)] = storage.therapyCompletionForDate(d);
+    }
 
     emit(
       state.copyWith(
-        month: month,
         loading: false,
-        completionsByDayKey: completions,
+        completionsByDayKey: map,
         clearOpenDay: true,
       ),
     );
   }
 
-  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
-  static DateTime? _parseDayKey(String key) {
-    // očekujemo "YYYY-MM-DD"
-    final parts = key.split('-');
-    if (parts.length != 3) return null;
-    final y = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    final d = int.tryParse(parts[2]);
-    if (y == null || m == null || d == null) return null;
-    return DateTime(y, m, d);
+  String _dayKeyLocal(DateTime d) {
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    return '${d.year}-$mm-$dd';
   }
 }

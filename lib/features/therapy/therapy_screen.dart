@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/colors.dart';
@@ -10,14 +10,15 @@ import 'bloc/therapy_event.dart';
 import 'bloc/therapy_state.dart';
 
 class TherapyScreen extends StatelessWidget {
-  final DateTime date;
-  const TherapyScreen({super.key, required this.date});
+  const TherapyScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final initialDate = DateTime.now();
+
     return BlocProvider(
       create: (_) =>
-          TherapyBloc(StorageService(), date)..add(TherapyOpened(date)),
+          TherapyBloc(StorageService(), initialDate)..add(TherapyOpened(initialDate)),
       child: const _TherapyView(),
     );
   }
@@ -42,11 +43,11 @@ class _TherapyViewState extends State<_TherapyView> {
       case TherapyCompletion.complete:
         return 'Terapija u potpunosti uzeta';
       case TherapyCompletion.partial:
-        return 'Terapija djelomično uzeta';
+        return 'Terapija djelomiÄno uzeta';
       case TherapyCompletion.missed:
         return 'Terapija nije uzeta';
       case TherapyCompletion.skipped:
-        return 'Terapija preskočena';
+        return 'Terapija preskoÄena';
       case TherapyCompletion.none:
         return 'Nema terapije';
     }
@@ -72,7 +73,7 @@ class _TherapyViewState extends State<_TherapyView> {
     required DateTime date,
     required int index,
   }) async {
-    // 1) BottomSheet: Izbriši / Odustani
+    // 1) BottomSheet: IzbriÅ¡i / Odustani
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -89,8 +90,8 @@ class _TherapyViewState extends State<_TherapyView> {
               const SizedBox(height: 12),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text('Izbriši'),
-                subtitle: const Text('Briše podsjetnik i gasi obavijesti'),
+                title: const Text('IzbriÅ¡i'),
+                subtitle: const Text('BriÅ¡e podsjetnik i gasi obavijesti'),
                 onTap: () => Navigator.pop(ctx, 'delete'),
               ),
               ListTile(
@@ -112,8 +113,8 @@ class _TherapyViewState extends State<_TherapyView> {
       builder: (_) => AlertDialog(
         title: const Text('Jeste li sigurni?'),
         content: const Text(
-          'Jeste li sigurni da želite izbrisati ovu terapiju?\n\n'
-          'Ako izbrišete, nećete više dobivati obavijesti za uzimanje.',
+          'Jeste li sigurni da Å¾elite izbrisati ovu terapiju?\n\n'
+          'Ako izbriÅ¡ete, neÄ‡ete viÅ¡e dobivati obavijesti za uzimanje.',
         ),
         actions: [
           TextButton(
@@ -122,7 +123,7 @@ class _TherapyViewState extends State<_TherapyView> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Izbriši'),
+            child: const Text('IzbriÅ¡i'),
           ),
         ],
       ),
@@ -144,7 +145,7 @@ class _TherapyViewState extends State<_TherapyView> {
         if (msg == null) return;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(msg)));
-        // očisti message (da se ne ponavlja)
+        // oÄisti message (da se ne ponavlja)
         context.read<TherapyBloc>().add(TherapyReloadRequested(state.date));
       },
       builder: (context, state) {
@@ -348,7 +349,7 @@ class _TherapyItemCard extends StatelessWidget {
       case 'taken':
         return 'Uzeto';
       case 'skipped':
-        return 'Preskočeno';
+        return 'PreskoÄeno';
       default:
         return 'Nije uzeto';
     }
@@ -374,7 +375,7 @@ class _TherapyItemCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 180),
-        opacity: isTaken ? 0.55 : 1.0, // ✅ fade-out kad je uzeto
+        opacity: isTaken ? 0.55 : 1.0, // âœ… fade-out kad je uzeto
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -448,7 +449,7 @@ class _TherapyItemCard extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: onSkipped,
-                      child: const Text('Preskoči'),
+                      child: const Text('PreskoÄi'),
                     ),
                   ),
                 ],
@@ -460,3 +461,9 @@ class _TherapyItemCard extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
+

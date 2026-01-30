@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/colors.dart';
 import '../../core/storage/storage_service.dart';
+import '../../core/storage/storage_service.dart' show TherapyCompletion;
 
 import 'bloc/calendar_bloc.dart';
 import 'bloc/calendar_event.dart';
@@ -53,7 +54,6 @@ class _CalendarView extends StatelessWidget {
     return '${d.year}-$mm-$dd';
   }
 
-  // 0=pon ... 6=ned
   int _weekdayIndexMonFirst(DateTime d) => (d.weekday + 6) % 7;
 
   @override
@@ -62,7 +62,6 @@ class _CalendarView extends StatelessWidget {
       listenWhen: (p, n) => p.openDay != n.openDay && n.openDay != null,
       listener: (context, state) async {
         final day = state.openDay!;
-        // OTVORI DayDetails, a kad se vrati -> refresh (da se promjene vide)
         await Navigator.pushNamed(context, AppRoutes.dayDetails,
             arguments: day);
         if (!context.mounted) return;
@@ -74,18 +73,15 @@ class _CalendarView extends StatelessWidget {
         final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
 
         final leading = _weekdayIndexMonFirst(firstDay);
-        final totalCells = ((leading + daysInMonth + 6) / 7).floor() * 7;
+        final totalCells = ((leading + daysInMonth) / 7).ceil() * 7;
 
         return Scaffold(
           backgroundColor: AppColors.bgLight,
-          appBar: AppBar(
-            title: const Text('Napredak'),
-          ),
+          appBar: AppBar(title: const Text('Napredak')),
           body: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                // header mjeseca + strelice
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -97,7 +93,6 @@ class _CalendarView extends StatelessWidget {
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: 'Prethodni mjesec',
                         onPressed: () => context
                             .read<CalendarBloc>()
                             .add(const CalendarPrevMonthPressed()),
@@ -108,14 +103,11 @@ class _CalendarView extends StatelessWidget {
                           child: Text(
                             _monthTitle(month),
                             style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                            ),
+                                fontSize: 16, fontWeight: FontWeight.w900),
                           ),
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Sljedeći mjesec',
                         onPressed: () => context
                             .read<CalendarBloc>()
                             .add(const CalendarNextMonthPressed()),
@@ -124,10 +116,7 @@ class _CalendarView extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
-                // dani u tjednu
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
@@ -138,17 +127,15 @@ class _CalendarView extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        children: const [
-                          _Dow('P'),
-                          _Dow('U'),
-                          _Dow('S'),
-                          _Dow('Č'),
-                          _Dow('P'),
-                          _Dow('S'),
-                          _Dow('N'),
-                        ],
-                      ),
+                      const Row(children: [
+                        _Dow('P'),
+                        _Dow('U'),
+                        _Dow('S'),
+                        _Dow('Č'),
+                        _Dow('P'),
+                        _Dow('S'),
+                        _Dow('N'),
+                      ]),
                       const SizedBox(height: 8),
                       if (state.loading)
                         const Padding(
@@ -172,9 +159,7 @@ class _CalendarView extends StatelessWidget {
                             final inMonth =
                                 dayNum >= 1 && dayNum <= daysInMonth;
 
-                            if (!inMonth) {
-                              return const _DayCell.empty();
-                            }
+                            if (!inMonth) return const _DayCell.empty();
 
                             final date =
                                 DateTime(month.year, month.month, dayNum);
@@ -187,8 +172,7 @@ class _CalendarView extends StatelessWidget {
                             return _DayCell(
                               day: dayNum,
                               isToday: isToday,
-                              completion:
-                                  completion, // null ako nema terapije taj dan
+                              completion: completion,
                               onTap: () => context
                                   .read<CalendarBloc>()
                                   .add(CalendarDayTapped(date)),
@@ -198,10 +182,7 @@ class _CalendarView extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
-                // legenda
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -210,10 +191,10 @@ class _CalendarView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.border),
                   ),
-                  child: Wrap(
+                  child: const Wrap(
                     spacing: 12,
                     runSpacing: 10,
-                    children: const [
+                    children: [
                       _Legend(dot: Color(0xFFE9F7EF), text: 'U potpunosti'),
                       _Legend(dot: Color(0xFFFFF4E5), text: 'Djelomično'),
                       _Legend(dot: Color(0xFFFFECEC), text: 'Nije uzeto'),
@@ -240,7 +221,7 @@ class _Dow extends StatelessWidget {
       child: Center(
         child: Text(
           t,
-          style: TextStyle(
+          style: const TextStyle(
               fontWeight: FontWeight.w900, color: AppColors.textMuted),
         ),
       ),
@@ -268,7 +249,7 @@ class _Legend extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(text, style: TextStyle(color: AppColors.textMuted)),
+        Text(text, style: const TextStyle(color: AppColors.textMuted)),
       ],
     );
   }
@@ -277,7 +258,7 @@ class _Legend extends StatelessWidget {
 class _DayCell extends StatelessWidget {
   final int? day;
   final bool isToday;
-  final TherapyCompletion? completion; // null = nema terapije
+  final TherapyCompletion? completion;
   final VoidCallback? onTap;
 
   const _DayCell({
@@ -294,7 +275,7 @@ class _DayCell extends StatelessWidget {
         onTap = null;
 
   Color _bgForCompletion(TherapyCompletion? c) {
-    if (c == null) return Colors.white; // nema terapije
+    if (c == null) return Colors.white;
     switch (c) {
       case TherapyCompletion.complete:
         return const Color(0xFFE9F7EF);
@@ -335,10 +316,8 @@ class _DayCell extends StatelessWidget {
           ),
         ),
         child: Center(
-          child: Text(
-            '$day',
-            style: const TextStyle(fontWeight: FontWeight.w900),
-          ),
+          child:
+              Text('$day', style: const TextStyle(fontWeight: FontWeight.w900)),
         ),
       ),
     );

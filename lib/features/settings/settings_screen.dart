@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/colors.dart';
 import '../../core/storage/storage_service.dart';
 import '../../core/routing/app_routes.dart';
+import '../documentation/documentation_screen.dart';
 
 enum AppThemeMode { light, dark, system }
 
@@ -39,10 +40,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           _sectionTitle('Profil'),
           _ProfileTile(),
-
           const SizedBox(height: 16),
           _sectionTitle('Obavijesti'),
-
           _SwitchTile(
             title: 'Notifikacije',
             subtitle: 'Podsjetnici prije terapije',
@@ -59,7 +58,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               await StorageService().setNotificationsEnabled(v);
             },
           ),
-
           _SwitchTile(
             title: 'Alarm',
             subtitle: 'Zvučni podsjetnik za terapiju',
@@ -76,10 +74,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               await StorageService().setAlarmEnabled(v);
             },
           ),
-
           const SizedBox(height: 16),
           _sectionTitle('Izgled'),
-
           _ThemeTile(
             value: themeMode,
             onChanged: (m) async {
@@ -87,21 +83,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               await StorageService().setThemeMode(_themeToString(m));
             },
           ),
-
           const SizedBox(height: 16),
           _sectionTitle('Vatrice'),
-
-          _AccordionTile(
+          const _AccordionTile(
             title: 'Što su vatrice?',
-            content:
-                'Vatrice prate tvoju dosljednost u terapiji. '
+            content: 'Vatrice prate tvoju dosljednost u terapiji. '
                 'Svaki dan kada uzmeš cijelu terapiju, broj se povećava. '
                 'Ako preskočiš terapiju, broj se resetira.',
           ),
-
           const SizedBox(height: 16),
           _sectionTitle('Dokumentacija'),
-
           _SwitchTile(
             title: 'Evidencija terapije',
             subtitle: 'Izrada PDF dokumentacije',
@@ -111,24 +102,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               await StorageService().setDocumentationEnabled(v);
             },
           ),
-
           ListTile(
             title: const Text('Dokumentacija (PDF)'),
             subtitle: const Text('Evidencija terapije i raspoloženja'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.pushNamed(context, AppRoutes.documentation),
           ),
-
-          _InfoTile(
-            text:
-                'Dokumentacija nije liječnički nalaz. '
+          const _InfoTile(
+            text: 'Dokumentacija nije liječnički nalaz. '
                 'Temelji se isključivo na korisnikovim unosima.',
           ),
-
           const SizedBox(height: 16),
           _sectionTitle('O aplikaciji'),
-
-          _InfoTile(text: 'Medicinski podsjetnik\nVerzija 1.0.0'),
+          const _InfoTile(text: 'Medicinski podsjetnik\nVerzija 1.0.0'),
         ],
       ),
     );
@@ -208,7 +194,7 @@ class _SwitchTile extends StatelessWidget {
       onChanged: onChanged,
       title: Text(title),
       subtitle: Text(subtitle),
-      activeColor: AppColors.primary,
+      activeThumbColor: AppColors.primary,
     );
   }
 }

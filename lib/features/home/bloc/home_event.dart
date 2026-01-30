@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:medicinski_podsjetnik/features/home/domain/home_mood_type.dart';
+import '../domain/home_mood_type.dart';
 
 abstract class HomeEvent extends Equatable {
   const HomeEvent();

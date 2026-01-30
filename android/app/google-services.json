@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "768624080214",
+    "project_id": "medicinskipodsjetnik",
+    "storage_bucket": "medicinskipodsjetnik.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:768624080214:android:de00d6f75353d5369992f7",
+        "android_client_info": {
+          "package_name": "com.example.medicinski_podsjetnik"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCP_2G4isac5Zu0ib2LlVH6l3hwAn7dzok"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

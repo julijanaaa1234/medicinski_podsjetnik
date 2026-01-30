@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:medicinski_podsjetnik/core/theme/colors.dart';
 
 class MiniCalendarStrip extends StatelessWidget {
   final DateTime selected;
@@ -25,6 +26,10 @@ class MiniCalendarStrip extends StatelessWidget {
           final d = days[i];
           final isSel = _isSameDay(d, selected);
 
+          final borderColor = isSel ? AppColors.primary : AppColors.border;
+          final bgColor =
+              isSel ? AppColors.primary.withOpacity(0.10) : Colors.white;
+
           return InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: () => onSelected(DateTime(d.year, d.month, d.day)),
@@ -33,20 +38,30 @@ class MiniCalendarStrip extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: isSel ? Colors.black : Colors.grey.shade300),
-                color:
-                    isSel ? Colors.black.withOpacity(0.06) : Colors.transparent,
+                border: Border.all(color: borderColor),
+                color: bgColor,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('${d.day}',
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600)),
+                  Text(
+                    '${d.day}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.textDark,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text(_weekdayShort(d.weekday),
-                      style: TextStyle(color: Colors.grey.shade700)),
+                  Text(
+                    _weekdayShort(d.weekday),
+                    style: TextStyle(
+                      color:
+                          isSel ? AppColors.primaryDark : AppColors.textMuted,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
                 ],
               ),
             ),

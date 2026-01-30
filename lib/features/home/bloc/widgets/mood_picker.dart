@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-
-import 'package:medicinski_podsjetnik/core/theme/colors.dart';
-import 'package:medicinski_podsjetnik/features/home/domain/home_mood_type.dart';
+import '../../../../core/theme/colors.dart';
+import '../../domain/home_mood_type.dart';
 
 typedef MoodChanged = void Function(MoodType mood);
 
@@ -30,7 +29,7 @@ class MoodPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = _items;
+    const items = _items;
 
     return Container(
       padding: const EdgeInsets.all(14),

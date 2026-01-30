@@ -7,16 +7,17 @@ class DayDetailsBloc extends Bloc<DayDetailsEvent, DayDetailsState> {
   final StorageService storage;
 
   DayDetailsBloc(this.storage, DateTime date)
-      : super(DayDetailsState.initial(date)) {
+      : super(DayDetailsState.initial(_dayOnly(date))) {
     on<DayDetailsOpened>(_onOpen);
     on<DayDetailsReloadRequested>(_onReload);
-    on<DayDetailsDeleteItemRequested>(_onDeleteItem);
+    on<DayDetailsDeleteItemRequested>(_onDelete);
   }
 
-  DateTime get _d => state.date;
+  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
   void _emitForDate(Emitter<DayDetailsState> emit, DateTime date) {
-    final d = DateTime(date.year, date.month, date.day);
+    final d = _dayOnly(date);
+
     final items = storage.therapyForDate(d);
     final completion = storage.therapyCompletionForDate(d);
     final taken =
@@ -36,20 +37,41 @@ class DayDetailsBloc extends Bloc<DayDetailsEvent, DayDetailsState> {
   }
 
   Future<void> _onOpen(
-      DayDetailsOpened e, Emitter<DayDetailsState> emit) async {
+    DayDetailsOpened event,
+    Emitter<DayDetailsState> emit,
+  ) async {
+    final d = _dayOnly(event.date);
     emit(state.copyWith(loading: true));
-    _emitForDate(emit, e.date);
+
+    // 🔑 KLJUČNO
+    await storage.ensureDaySeeded(d);
+
+    _emitForDate(emit, d);
   }
 
   Future<void> _onReload(
-      DayDetailsReloadRequested e, Emitter<DayDetailsState> emit) async {
-    _emitForDate(emit, _d);
+    DayDetailsReloadRequested event,
+    Emitter<DayDetailsState> emit,
+  ) async {
+    final d = _dayOnly(state.date);
+
+    await storage.ensureDaySeeded(d);
+    _emitForDate(emit, d);
   }
 
-  Future<void> _onDeleteItem(
-      DayDetailsDeleteItemRequested e, Emitter<DayDetailsState> emit) async {
-    await storage.deleteTherapyItem(date: _d, index: e.index);
+  Future<void> _onDelete(
+    DayDetailsDeleteItemRequested event,
+    Emitter<DayDetailsState> emit,
+  ) async {
+    final d = _dayOnly(state.date);
+
+    await storage.deleteTherapyItem(
+      date: d,
+      index: event.index,
+    );
+
     await storage.updateFlamesForToday();
-    _emitForDate(emit, _d);
+
+    _emitForDate(emit, d);
   }
 }

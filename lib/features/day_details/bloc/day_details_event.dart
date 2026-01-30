@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 
 abstract class DayDetailsEvent extends Equatable {
   const DayDetailsEvent();
+
   @override
   List<Object?> get props => [];
 }

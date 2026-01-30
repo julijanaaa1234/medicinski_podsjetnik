@@ -1,74 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../core/theme/colors.dart';
 import '../../core/storage/storage_service.dart';
-
 import 'bloc/add_reminder_bloc.dart';
 import 'bloc/add_reminder_event.dart';
 import 'bloc/add_reminder_state.dart';
-
-import 'widgets/time_picker_tile.dart';
 
 class AddReminderScreen extends StatelessWidget {
   final DateTime date;
   const AddReminderScreen({super.key, required this.date});
 
-  DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
   @override
   Widget build(BuildContext context) {
-    final day = _dayOnly(date);
-
     return BlocProvider(
       create: (_) => AddReminderBloc(
         storage: StorageService(),
-        day: day,
-      )..add(AddReminderOpened(day)),
+        day: date,
+      )..add(AddReminderOpened(date)),
       child: const _AddReminderView(),
     );
   }
 }
 
-class _AddReminderView extends StatefulWidget {
+class _AddReminderView extends StatelessWidget {
   const _AddReminderView();
-
-  @override
-  State<_AddReminderView> createState() => _AddReminderViewState();
-}
-
-class _AddReminderViewState extends State<_AddReminderView> {
-  final _nameCtrl = TextEditingController();
-  final _doseCtrl = TextEditingController();
-
-  bool _syncing = false;
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Controllers -> Eventi (bez petlje)
-    _nameCtrl.addListener(() {
-      if (_syncing) return;
-      context
-          .read<AddReminderBloc>()
-          .add(AddReminderNameChanged(_nameCtrl.text));
-    });
-
-    _doseCtrl.addListener(() {
-      if (_syncing) return;
-      context
-          .read<AddReminderBloc>()
-          .add(AddReminderDoseChanged(_doseCtrl.text));
-    });
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _doseCtrl.dispose();
-    super.dispose();
-  }
 
   Future<void> _pickTime(BuildContext context, TimeOfDay initial) async {
     final picked = await showTimePicker(
@@ -76,124 +31,120 @@ class _AddReminderViewState extends State<_AddReminderView> {
       initialTime: initial,
     );
     if (picked == null) return;
+    if (!context.mounted) return;
 
-    if (!mounted) return;
     context.read<AddReminderBloc>().add(AddReminderTimeChanged(picked));
-  }
-
-  void _syncControllersFromState(AddReminderState s) {
-    // BLoC state -> Controllers (kad se screen prvi put otvori / reload)
-    _syncing = true;
-
-    if (_nameCtrl.text != s.name) _nameCtrl.text = s.name;
-    if (_doseCtrl.text != s.dose) _doseCtrl.text = s.dose;
-
-    _syncing = false;
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AddReminderBloc, AddReminderState>(
-      listenWhen: (p, c) =>
-          p.status != c.status || p.errorMessage != c.errorMessage,
+    return BlocConsumer<AddReminderBloc, AddReminderState>(
+      listenWhen: (p, n) => p.status != n.status,
       listener: (context, state) {
-        if (state.status == AddReminderStatus.failure) {
-          final msg = state.errorMessage ?? 'Greška.';
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(msg)));
-        }
-
         if (state.status == AddReminderStatus.success) {
-          Navigator.pop(context, true); // signal da je spremljeno
+          Navigator.pop(context);
+        }
+        if (state.status == AddReminderStatus.failure &&
+            (state.errorMessage ?? '').isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.errorMessage!)),
+          );
         }
       },
-      child: BlocBuilder<AddReminderBloc, AddReminderState>(
-        buildWhen: (p, c) =>
-            p.name != c.name ||
-            p.dose != c.dose ||
-            p.time != c.time ||
-            p.status != c.status ||
-            p.date != c.date,
-        builder: (context, state) {
-          // osiguraj da su controlleri usklađeni kad BLoC drži početne vrijednosti
-          _syncControllersFromState(state);
-
-          final saving = state.status == AddReminderStatus.saving;
-
-          return Scaffold(
-            backgroundColor: AppColors.bgLight,
-            appBar: AppBar(
-              title: const Text('Dodaj podsjetnik'),
-            ),
-            body: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    // Naziv
-                    TextField(
-                      controller: _nameCtrl,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Naziv lijeka',
-                        hintText: 'npr. Brufen 400 mg',
-                        border: OutlineInputBorder(),
-                      ),
+      builder: (context, state) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Dodaj terapiju')),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  decoration: const InputDecoration(labelText: 'Naziv lijeka'),
+                  onChanged: (v) => context
+                      .read<AddReminderBloc>()
+                      .add(AddReminderNameChanged(v)),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  decoration: const InputDecoration(labelText: 'Doza'),
+                  onChanged: (v) => context
+                      .read<AddReminderBloc>()
+                      .add(AddReminderDoseChanged(v)),
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Vrijeme'),
+                  subtitle: Text(state.time.format(context)),
+                  trailing: const Icon(Icons.access_time),
+                  onTap: () => _pickTime(context, state.time),
+                ),
+                const SizedBox(height: 12),
+                const Text('Učestalost'),
+                const SizedBox(height: 6),
+                DropdownButton<ReminderFrequencyPreset>(
+                  value: state.frequencyPreset,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(
+                      value: ReminderFrequencyPreset.everyDay,
+                      child: Text('Svaki dan'),
                     ),
-                    const SizedBox(height: 12),
-
-                    // Doza
-                    TextField(
-                      controller: _doseCtrl,
-                      textInputAction: TextInputAction.done,
-                      decoration: const InputDecoration(
-                        labelText: 'Količina / doza',
-                        hintText: 'npr. 1 tableta',
-                        border: OutlineInputBorder(),
-                      ),
+                    DropdownMenuItem(
+                      value: ReminderFrequencyPreset.weekdays,
+                      child: Text('Radni dani (pon–pet)'),
                     ),
-                    const SizedBox(height: 12),
-
-                    // Vrijeme
-                    TimePickerTile(
-                      title: 'Vrijeme',
-                      time: state.time,
-                      onPick: (_) => _pickTime(context, state.time),
-                    ),
-
-                    const Spacer(),
-
-                    // Spremi
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        onPressed: saving
-                            ? null
-                            : () => context
-                                .read<AddReminderBloc>()
-                                .add(const AddReminderSavePressed()),
-                        icon: saving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.check),
-                        label: Text(saving ? 'Spremam...' : 'Spremi'),
-                      ),
+                    DropdownMenuItem(
+                      value: ReminderFrequencyPreset.custom,
+                      child: Text('Prilagođeno'),
                     ),
                   ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      context
+                          .read<AddReminderBloc>()
+                          .add(AddReminderFrequencyPresetChanged(v));
+                    }
+                  },
                 ),
-              ),
+                if (state.frequencyPreset == ReminderFrequencyPreset.custom)
+                  Wrap(
+                    spacing: 6,
+                    children: List.generate(7, (i) {
+                      final wd = i + 1;
+                      final labels = ['P', 'U', 'S', 'Č', 'P', 'S', 'N'];
+                      final selected = state.weekdays.contains(wd);
+                      return ChoiceChip(
+                        label: Text(labels[i]),
+                        selected: selected,
+                        onSelected: (_) => context
+                            .read<AddReminderBloc>()
+                            .add(AddReminderWeekdayToggled(wd)),
+                      );
+                    }),
+                  ),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: state.status == AddReminderStatus.saving
+                        ? null
+                        : () => context
+                            .read<AddReminderBloc>()
+                            .add(const AddReminderSavePressed()),
+                    child: Text(
+                      state.status == AddReminderStatus.saving
+                          ? 'Spremam...'
+                          : 'Spremi',
+                    ),
+                  ),
+                ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,5 +1,7 @@
-import 'package:equatable/equatable.dart';
+﻿import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
+
+import 'add_reminder_state.dart';
 
 abstract class AddReminderEvent extends Equatable {
   const AddReminderEvent();
@@ -38,6 +40,30 @@ class AddReminderTimeChanged extends AddReminderEvent {
 
   @override
   List<Object?> get props => [time];
+}
+
+class AddReminderNoteChanged extends AddReminderEvent {
+  final String note;
+  const AddReminderNoteChanged(this.note);
+
+  @override
+  List<Object?> get props => [note];
+}
+
+class AddReminderFrequencyPresetChanged extends AddReminderEvent {
+  final ReminderFrequencyPreset preset;
+  const AddReminderFrequencyPresetChanged(this.preset);
+
+  @override
+  List<Object?> get props => [preset];
+}
+
+class AddReminderWeekdayToggled extends AddReminderEvent {
+  final int weekday; // 1..7
+  const AddReminderWeekdayToggled(this.weekday);
+
+  @override
+  List<Object?> get props => [weekday];
 }
 
 class AddReminderSavePressed extends AddReminderEvent {
